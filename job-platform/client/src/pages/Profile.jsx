@@ -1,7 +1,11 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
+import {
+    getApiError,
+    useProfile,
+    useUpdateProfile,
+} from "../hooks/useCareerData";
 
 // Keep in sync with LIMITS in server/controllers/profileController.js
 const MAX = {
@@ -56,24 +60,15 @@ export default function Profile() {
 
     const [form, setForm] = useState(null);
     const [email, setEmail] = useState("");
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
     const [msg, setMsg] = useState(null); // { type: "ok" | "error", text }
+    const profileQuery = useProfile();
+    const updateProfile = useUpdateProfile();
 
     useEffect(() => {
-        (async () => {
-            try {
-                const res = await api.get("/profile");
-                const p = res.data.profile;
-                setEmail(p.email);
-                setForm(toForm(p, isApplicant));
-            } catch (err) {
-                setMsg({ type: "error", text: err.response?.data?.message || "Could not load profile" });
-            } finally {
-                setLoading(false);
-            }
-        })();
-    }, [isApplicant]);
+        if (!profileQuery.data) return;
+        setEmail(profileQuery.data.email);
+        setForm(toForm(profileQuery.data, isApplicant));
+    }, [profileQuery.data, isApplicant]);
 
     const onChange = (e) => {
         const { name, value } = e.target;
@@ -88,23 +83,33 @@ export default function Profile() {
 
     const onSubmit = async (e) => {
         e.preventDefault();
-        setSaving(true);
         setMsg(null);
-        try {
-            const res = await api.put("/profile", form);
-            const p = res.data.profile;
+        updateProfile.mutate(form, {
+          onSuccess: (p) => {
             setUser({ ...user, ...p });
-            setForm(toForm(p, isApplicant)); // show what the server stored
+            setForm(toForm(p, isApplicant));
             setMsg({ type: "ok", text: "Profile saved ✅" });
-        } catch (err) {
-            setMsg({ type: "error", text: err.response?.data?.message || "Save failed" });
-        } finally {
-            setSaving(false);
-        }
+          },
+          onError: (err) =>
+            setMsg({ type: "error", text: getApiError(err, "Save failed") }),
+        });
     };
 
-    if (loading) {
+    if (profileQuery.isLoading) {
         return <div className="min-h-screen bg-gray-50 p-6 text-gray-500">Loading profile...</div>;
+    }
+
+    if (profileQuery.isError) {
+        return (
+            <div className="min-h-screen bg-gray-50 p-6">
+                <p className="text-red-600 text-sm">
+                    {getApiError(profileQuery.error, "Could not load profile")}
+                </p>
+                <button onClick={() => profileQuery.refetch()} className="mt-3 text-sm text-blue-600 hover:underline">
+                    Try again
+                </button>
+            </div>
+        );
     }
 
     if (!form) {
@@ -187,10 +192,10 @@ export default function Profile() {
 
                     <div className="flex items-center gap-3">
                         <button
-                            disabled={saving}
+                            disabled={updateProfile.isPending}
                             className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 disabled:opacity-50"
                         >
-                            {saving ? "Saving..." : "Save changes"}
+                            {updateProfile.isPending ? "Saving..." : "Save changes"}
                         </button>
                         {msg && (
                             <span className={`text-sm ${msg.type === "error" ? "text-red-600" : "text-green-700"}`}>

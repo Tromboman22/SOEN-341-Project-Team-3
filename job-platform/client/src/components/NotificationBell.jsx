@@ -1,36 +1,37 @@
-import { useCallback, useEffect, useState } from "react";
-import api from "../api/axios";
+import { useState } from "react";
+import {
+  getApiError,
+  useNotificationMutations,
+  useNotifications,
+} from "../hooks/useCareerData";
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState([]);
-  const [unread, setUnread] = useState(0);
-  const [error, setError] = useState("");
-  const refresh = useCallback(async () => {
-    try {
-      const { data } = await api.get("/notifications");
-      setItems(data.notifications);
-      setUnread(data.unreadCount);
-      setError("");
-    } catch { setError("Could not load notifications"); }
-  }, []);
-  useEffect(() => {
-    refresh();
-    const interval = setInterval(refresh, 30000);
-    return () => clearInterval(interval);
-  }, [refresh]);
+  const notificationQuery = useNotifications();
+  const { markRead: markReadMutation, markAllRead: markAllMutation } = useNotificationMutations();
+  const items = notificationQuery.data?.notifications ?? [];
+  const unread = notificationQuery.data?.unreadCount ?? 0;
+  const error =
+    notificationQuery.error
+      ? getApiError(notificationQuery.error, "Could not load notifications")
+      : markReadMutation.error
+        ? getApiError(markReadMutation.error, "Could not mark notification as read")
+        : markAllMutation.error
+          ? getApiError(markAllMutation.error, "Could not mark notifications as read")
+          : "";
   const markRead = async (id) => {
-    try { await api.patch(`/notifications/${id}/read`); await refresh(); }
-    catch { setError("Could not mark notification as read"); }
+    markReadMutation.mutate(id);
   };
   const markAll = async () => {
-    try { await api.patch("/notifications/read-all"); await refresh(); }
-    catch { setError("Could not mark notifications as read"); }
+    markAllMutation.mutate();
   };
   return (
     <div className="relative">
       <button type="button" aria-label={`Notifications, ${unread} unread`} aria-expanded={open}
-        onClick={() => { setOpen(!open); if (!open) refresh(); }}
+        onClick={() => {
+          setOpen(!open);
+          if (!open) notificationQuery.refetch();
+        }}
         className="relative border rounded-lg px-3 py-2 bg-white text-gray-800 hover:bg-gray-100">
         <span aria-hidden="true">🔔</span> Notifications
         {unread > 0 && <span className="ml-2 rounded-full bg-red-600 text-white text-xs px-2 py-0.5">{unread}</span>}

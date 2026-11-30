@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
+import { getApiError, useRegister } from "../hooks/useCareerData";
 
 export default function Register() {
   const [form, setForm] = useState({
@@ -12,27 +12,24 @@ export default function Register() {
     companyName: "",
   });
   const [rememberMe, setRememberMe] = useState(true);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const registerMutation = useRegister();
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      const res = await api.post("/auth/register", form);
-      login(res.data.token, res.data.user, rememberMe);
-      navigate("/dashboard");
-    } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
-    } finally {
-      setLoading(false);
-    }
+    registerMutation.mutate(form, {
+      onSuccess: ({ data }) => {
+        login(data.token, data.user, rememberMe);
+        navigate("/dashboard");
+      },
+    });
   };
+  const error = registerMutation.error
+    ? getApiError(registerMutation.error, "Registration failed")
+    : "";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -103,10 +100,10 @@ export default function Register() {
           Remember me on this device
         </label>
         <button
-          disabled={loading}
+          disabled={registerMutation.isPending}
           className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 disabled:opacity-50"
         >
-          {loading ? "Creating..." : "Register"}
+          {registerMutation.isPending ? "Creating..." : "Register"}
         </button>
         <p className="text-center text-sm mt-4">
           Already have an account?{" "}

@@ -1,29 +1,22 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../api/axios";
+import { getApiError, useForgotPassword } from "../hooks/useCareerData";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const forgotMutation = useForgotPassword();
 
   const onSubmit = async (event) => {
     event.preventDefault();
     setMessage("");
-    setError("");
-    setLoading(true);
-    try {
-      const response = await api.post("/auth/forgot-password", { email });
-      setMessage(response.data.message);
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Unable to request a password reset"
-      );
-    } finally {
-      setLoading(false);
-    }
+    forgotMutation.mutate(email, {
+      onSuccess: ({ data }) => setMessage(data.message),
+    });
   };
+  const error = forgotMutation.error
+    ? getApiError(forgotMutation.error, "Unable to request a password reset")
+    : "";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -59,10 +52,10 @@ export default function ForgotPassword() {
         />
         <button
           type="submit"
-          disabled={loading}
+          disabled={forgotMutation.isPending}
           className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 disabled:opacity-50"
         >
-          {loading ? "Sending..." : "Send reset link"}
+          {forgotMutation.isPending ? "Sending..." : "Send reset link"}
         </button>
         <p className="text-center text-sm mt-4">
           <Link to="/login" className="text-blue-600 hover:underline">

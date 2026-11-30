@@ -1,9 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import NotificationBell from "../components/NotificationBell";
 import StatusBadge from "../components/StatusBadge";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
+import {
+    getApiError,
+    useApplications,
+    useApplyToJob,
+    useDeleteResume,
+    useJobs,
+    useUploadResume,
+} from "../hooks/useCareerData";
 
 export default function ApplicantDashboard() {
     const { user, setUser, logout } = useAuth();
@@ -12,75 +20,41 @@ export default function ApplicantDashboard() {
     // resume (optional)
     const [file, setFile] = useState(null);
     const [resumeMsg, setResumeMsg] = useState("");
-    const [uploading, setUploading] = useState(false);
-    const [deleting, setDeleting] = useState(false);
 
     // jobs
-    const [jobs, setJobs] = useState([]);
-    const [jobsLoading, setJobsLoading] = useState(true);
     const [search, setSearch] = useState("");
+    const [submittedSearch, setSubmittedSearch] = useState("");
     const [applyingTo, setApplyingTo] = useState(null);
     const [coverLetter, setCoverLetter] = useState("");
     const [jobMsg, setJobMsg] = useState("");
 
     // Application Tracking
-    const [applications, setApplications] = useState([]);
-    const [applicationsLoading, setApplicationsLoading] = useState(true);
-    const [applicationsError, setApplicationsError] = useState("");
-    const [submitting, setSubmitting] = useState(false);
-
-    const loadJobs = async (q = "") => {
-        setJobsLoading(true);
-        try {
-            const res = await api.get("/jobs", { params: q ? { search: q } : {} });
-            setJobs(res.data.jobs);
-        } catch (err) {
-            setJobMsg(err.response?.data?.message || "Could not load jobs");
-        } finally {
-            setJobsLoading(false);
-        }
-    };
-
-    const loadApplications = async () => {
-        setApplicationsLoading(true);
-        setApplicationsError("");
-
-        try {
-            const res = await api.get("/applications/my");
-            setApplications(res.data.applications);
-        } catch (err) {
-            setApplicationsError(
-                err.response?.data?.message || "Could not load applications"
-            );
-        } finally {
-            setApplicationsLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        loadJobs();
-        loadApplications();
-    }, []);
+    const jobsQuery = useJobs(submittedSearch);
+    const applicationsQuery = useApplications();
+    const applyMutation = useApplyToJob();
+    const uploadResumeMutation = useUploadResume();
+    const deleteResumeMutation = useDeleteResume();
+    const jobs = jobsQuery.data ?? [];
+    const applications = applicationsQuery.data ?? [];
+    const jobsLoading = jobsQuery.isLoading;
+    const applicationsLoading = applicationsQuery.isLoading;
+    const applicationsError = applicationsQuery.isError
+        ? getApiError(applicationsQuery.error, "Could not load applications")
+        : "";
 
     const onUpload = async (e) => {
         e.preventDefault();
         if (!file) return;
-        setUploading(true);
         setResumeMsg("");
-        const formData = new FormData();
-        formData.append("resume", file);
-        try {
-            const res = await api.post("/resume", formData, {
-                headers: { "Content-Type": "multipart/form-data" },
-            });
-            setUser({ ...user, resume: res.data.resume });
-            setResumeMsg("Resume uploaded ✅");
-            setFile(null);
-        } catch (err) {
-            setResumeMsg(err.response?.data?.message || "Upload failed");
-        } finally {
-            setUploading(false);
-        }
+        uploadResumeMutation.mutate(file, {
+            onSuccess: (resume) => {
+                setUser({ ...user, resume });
+                setResumeMsg("Resume uploaded ✅");
+                setFile(null);
+            },
+            onError: (err) =>
+                setResumeMsg(getApiError(err, "Upload failed")),
+        });
     };
 
     const onViewResume = async () => {
@@ -94,31 +68,33 @@ export default function ApplicantDashboard() {
 
     const onDeleteResume = async () => {
         if (!window.confirm("Delete your resume? This cannot be undone.")) return;
-        setDeleting(true);
         setResumeMsg("");
-        try {
-            await api.delete("/resume");
-            setUser({ ...user, resume: null });
-            setFile(null);
-            setResumeMsg("Resume deleted");
-        } catch (err) {
-            setResumeMsg(err.response?.data?.message || "Delete failed");
-        } finally {
-            setDeleting(false);
-        }
+        deleteResumeMutation.mutate(undefined, {
+            onSuccess: () => {
+                setUser({ ...user, resume: null });
+                setFile(null);
+                setResumeMsg("Resume deleted");
+            },
+            onError: (err) =>
+                setResumeMsg(getApiError(err, "Delete failed")),
+        });
     };
 
     const onApply = async (jobId) => {
         setJobMsg("");
-        try {
-            await api.post(`/jobs/${jobId}/apply`, { coverLetter });
-            await loadApplications();
-            setJobMsg("Application sent ✅");
-            setApplyingTo(null);
-            setCoverLetter("");
-        } catch (err) {
-            setJobMsg(err.response?.data?.message || "Could not apply");
-        }
+        applyMutation.mutate(
+            { jobId, coverLetter },
+            {
+                onSuccess: () => {
+                    applicationsQuery.refetch();
+                    setJobMsg("Application sent ✅");
+                    setApplyingTo(null);
+                    setCoverLetter("");
+                },
+                onError: (err) =>
+                    setJobMsg(getApiError(err, "Could not apply")),
+            }
+        );
     };
 
     const onLogout = () => {
@@ -196,10 +172,10 @@ export default function ApplicantDashboard() {
                             <button
                                 type="button"
                                 onClick={onDeleteResume}
-                                disabled={deleting}
+                                disabled={deleteResumeMutation.isPending}
                                 className="px-3 py-1.5 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {deleting ? "Deleting..." : "Delete"}
+                                {deleteResumeMutation.isPending ? "Deleting..." : "Delete"}
                             </button>
                         </div>
                     ) : (
@@ -214,10 +190,10 @@ export default function ApplicantDashboard() {
                             className="text-sm border p-2 rounded flex-1 min-w-0"
                         />
                         <button
-                            disabled={!file || uploading}
+                            disabled={!file || uploadResumeMutation.isPending}
                             className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 disabled:opacity-50"
                         >
-                            {uploading
+                            {uploadResumeMutation.isPending
                                 ? "Uploading..."
                                 : user?.resume
                                     ? "Replace"
@@ -234,12 +210,12 @@ export default function ApplicantDashboard() {
                         <input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            onKeyDown={(e) => e.key === "Enter" && loadJobs(search)}
+                            onKeyDown={(e) => e.key === "Enter" && setSubmittedSearch(search)}
                             placeholder="Search title, company, location"
                             className="flex-1 border p-2 rounded text-sm"
                         />
                         <button
-                            onClick={() => loadJobs(search)}
+                            onClick={() => setSubmittedSearch(search)}
                             className="bg-gray-900 text-white px-4 rounded text-sm"
                         >
                             Search
@@ -319,7 +295,7 @@ export default function ApplicantDashboard() {
                                 View analytics
                             </button>
                             <button
-                                onClick={loadApplications}
+                                onClick={() => applicationsQuery.refetch()}
                                 className="text-sm text-blue-600 hover:underline"
                             >
                                 Refresh
