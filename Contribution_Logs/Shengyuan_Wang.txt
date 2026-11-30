@@ -20,3 +20,19 @@ Contributions:
 - Added delete-resume functionality
 - Inproved UI for the resume management
 - Reviewed the code implemented by otheres
+
+---
+
+## Sprint 3
+
+- Implemented the AI resume review feature, allowing applicants to receive AI-generated feedback and improvement suggestions on their uploaded resume.
+- Built the backend endpoint to extract PDF text and call the Gemini API for resume analysis.
+- Added the frontend UI to display AI review results, including strengths, weaknesses, and optimization suggestions.
+
+---
+
+## Sprint 4
+
+- Implemented the AI resume-based job suggestion feature, matching open job postings to the applicant's resume using AI.
+- Built the backend endpoint to extract resume text, score open jobs with Gemini, and return ranked matches with matched and missing skills.
+- Added the frontend UI to display ranked job matches, match scores, skill breakdowns, and an inline apply flow.
