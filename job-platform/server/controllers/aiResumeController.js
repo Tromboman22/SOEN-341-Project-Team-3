@@ -4,7 +4,7 @@ import JobPosting from "../models/JobPosting.js";
 import Application from "../models/Application.js";
 
 /* ------------------------------------------------------------------ */
-/* 1) Resume review  ！  GET /api/resume/suggestions                    */
+/* 1) Resume review   -   GET /api/resume/suggestions                    */
 /* ------------------------------------------------------------------ */
 export const getResumeSuggestions = async (req, res) => {
     try {
@@ -14,7 +14,7 @@ export const getResumeSuggestions = async (req, res) => {
         if (!GEMINI_KEY || GEMINI_KEY === "CHANGE_ME") {
             return res
                 .status(500)
-                .json({ message: "AI service not configured ！ set GEMINI_API_KEY" });
+                .json({ message: "AI service not configured  -  set GEMINI_API_KEY" });
         }
 
         console.log("1. handler entered");
@@ -109,7 +109,7 @@ ${resumeText.slice(0, 8000)}`;
             console.error("Gemini API error:", rawBody);
             return res
                 .status(502)
-                .json({ message: "AI service unavailable ！ see server logs" });
+                .json({ message: "AI service unavailable  -  see server logs" });
         }
 
         let data;
@@ -135,7 +135,7 @@ ${resumeText.slice(0, 8000)}`;
             console.error("Could not parse AI JSON output:", cleaned.slice(0, 500));
             return res
                 .status(502)
-                .json({ message: "AI output was not valid JSON ！ see server logs" });
+                .json({ message: "AI output was not valid JSON  -  see server logs" });
         }
 
         console.log("6. suggestions parsed successfully");
@@ -148,7 +148,7 @@ ${resumeText.slice(0, 8000)}`;
 };
 
 /* ------------------------------------------------------------------ */
-/* 2) AI job matches  ！  GET /api/resume/job-matches                   */
+/* 2) AI job matches   -   GET /api/resume/job-matches                   */
 /* ------------------------------------------------------------------ */
 export const getJobMatches = async (req, res) => {
     try {
@@ -158,7 +158,7 @@ export const getJobMatches = async (req, res) => {
         if (!GEMINI_KEY || GEMINI_KEY === "CHANGE_ME") {
             return res
                 .status(500)
-                .json({ message: "AI service not configured ！ set GEMINI_API_KEY" });
+                .json({ message: "AI service not configured  -  set GEMINI_API_KEY" });
         }
 
         console.log("1. [job-matches] handler entered");
@@ -213,7 +213,7 @@ export const getJobMatches = async (req, res) => {
 
         // Case A: no open jobs at all
         if (!jobs.length) {
-            console.log("[job-matches] returning empty ！ no open jobs in database");
+            console.log("[job-matches] returning empty  -  no open jobs in database");
             return res.json({
                 profileSummary: "",
                 matches: [],
@@ -336,7 +336,7 @@ ${JSON.stringify(catalog)}`;
 
         if (!response.ok) {
             console.error("Gemini API error (job matches):", rawBody);
-            let message = "AI service unavailable ！ see server logs";
+            let message = "AI service unavailable  -  see server logs";
             if (response.status === 503) {
                 message =
                     "AI model is overloaded right now (503). Please try again in a minute, " +
@@ -384,7 +384,7 @@ ${JSON.stringify(catalog)}`;
             );
             return res
                 .status(502)
-                .json({ message: "AI output was not valid JSON ！ see server logs" });
+                .json({ message: "AI output was not valid JSON  -  see server logs" });
         }
 
         console.log("7. [job-matches] AI output parsed");
@@ -422,7 +422,7 @@ ${JSON.stringify(catalog)}`;
             const reason = aiMatches.length === 0
                 ? `We compared your resume against ${jobs.length} open job${jobs.length === 1 ? "" : "s"}, but none were a close match.`
                 : `The AI returned results we couldn't interpret. Please try again.`;
-            console.log(`[job-matches] returning empty ！ ${reason}`);
+            console.log(`[job-matches] returning empty  -  ${reason}`);
             return res.json({
                 profileSummary: ai?.profileSummary || "",
                 matches: [],

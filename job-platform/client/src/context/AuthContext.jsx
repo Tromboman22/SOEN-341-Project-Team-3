@@ -1,39 +1,36 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import api from "../api/axios";
-
-const AuthContext = createContext();
+import { useEffect, useState } from "react";
+import api, { setUnauthorizedHandler } from "../api/axios";
+import { clearToken, getToken, setToken } from "../api/tokens";
+import { AuthContext } from "./authContextInstance";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(getToken()));
 
   useEffect(() => {
-    const token = localStorage.getItem("token") || sessionStorage.getItem("token");
-    if (!token) return setLoading(false);
+    setUnauthorizedHandler(() => setUser(null));
+    const token = getToken();
+    if (!token) {
+      return () => setUnauthorizedHandler(undefined);
+    }
     api
       .get("/auth/me")
       .then((res) => setUser(res.data.user))
       .catch(() => {
-        localStorage.removeItem("token");
-        sessionStorage.removeItem("token");
+        clearToken();
+        setUser(null);
       })
       .finally(() => setLoading(false));
+    return () => setUnauthorizedHandler(undefined);
   }, []);
 
   const login = (token, user, rememberMe = false) => {
-    if (rememberMe) {
-      localStorage.setItem("token", token);
-      sessionStorage.removeItem("token");
-    } else {
-      sessionStorage.setItem("token", token);
-      localStorage.removeItem("token");
-    }
+    setToken(token, rememberMe);
     setUser(user);
   };
 
   const logout = () => {
-    localStorage.removeItem("token");
-    sessionStorage.removeItem("token");
+    clearToken();
     setUser(null);
   };
 
@@ -43,5 +40,3 @@ export const AuthProvider = ({ children }) => {
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => useContext(AuthContext);

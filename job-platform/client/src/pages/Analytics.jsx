@@ -1,22 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
+import {
+    getApiError,
+    useAnalytics,
+    useApplications,
+} from "../hooks/useCareerData";
 import StatCard from "../components/recruiter/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import ActivityChart from "../components/analytics/ActivityChart";
 import StatusBreakdown from "../components/analytics/StatusBreakdown";
 import { STATUS_ORDER, statusLabel } from "../utils/applicationStatus";
 import { shortPeriodName } from "../utils/chartFormat";
-
-// Sent to the server so weeks and months follow the user's calendar
-const TIME_ZONE = (() => {
-    try {
-        return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    } catch {
-        return "UTC";
-    }
-})();
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const formatDate = (d) => {
@@ -26,6 +21,7 @@ const formatDate = (d) => {
 const percent = (r) => (r == null ? "–" : `${Math.round(r * 100)}%`);
 
 const card = "bg-white rounded-xl shadow-sm border border-gray-100 p-5";
+const EMPTY_APPLICATIONS = [];
 
 export default function Analytics() {
     const { user } = useAuth();
@@ -33,71 +29,30 @@ export default function Analytics() {
     const historyRef = useRef(null);
 
     const [period, setPeriod] = useState("week");
-    const [reloadKey, setReloadKey] = useState(0);
-    const [stats, setStats] = useState(null);
-    const [statsLoading, setStatsLoading] = useState(true);
-    const [statsError, setStatsError] = useState("");
-
-    const [applications, setApplications] = useState([]);
-    const [appsLoading, setAppsLoading] = useState(true);
-    const [appsError, setAppsError] = useState("");
     const [filter, setFilter] = useState("all");
 
     const isApplicant = (user?.role || "applicant") === "applicant";
-
-    // Loading flags are set by the handlers below; the effects only fetch.
-    // `cancelled` drops a response that arrives after a newer request
-    // (e.g. clicking Weekly then Monthly quickly).
-    useEffect(() => {
-        if (!isApplicant) return undefined;
-        let cancelled = false;
-        api.get("/applications/my/analytics", { params: { interval: period, tz: TIME_ZONE } })
-            .then((res) => {
-                if (cancelled) return;
-                setStats(res.data);
-                setStatsError("");
-            })
-            .catch((err) => {
-                if (!cancelled) setStatsError(err.response?.data?.message || "Could not load analytics");
-            })
-            .finally(() => {
-                if (!cancelled) setStatsLoading(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [isApplicant, period, reloadKey]);
-
-    useEffect(() => {
-        if (!isApplicant) return undefined;
-        let cancelled = false;
-        api.get("/applications/my")
-            .then((res) => {
-                if (cancelled) return;
-                setApplications(res.data.applications);
-                setAppsError("");
-            })
-            .catch((err) => {
-                if (!cancelled) setAppsError(err.response?.data?.message || "Could not load applications");
-            })
-            .finally(() => {
-                if (!cancelled) setAppsLoading(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [isApplicant, reloadKey]);
+    const statsQuery = useAnalytics(period);
+    const applicationsQuery = useApplications();
+    const stats = statsQuery.data;
+    const applications = applicationsQuery.data ?? EMPTY_APPLICATIONS;
+    const statsLoading = statsQuery.isFetching;
+    const appsLoading = applicationsQuery.isFetching;
+    const statsError = statsQuery.isError
+        ? getApiError(statsQuery.error, "Could not load analytics")
+        : "";
+    const appsError = applicationsQuery.isError
+        ? getApiError(applicationsQuery.error, "Could not load applications")
+        : "";
 
     const changePeriod = (value) => {
         if (value === period) return;
-        setStatsLoading(true);
         setPeriod(value);
     };
 
     const refresh = () => {
-        setStatsLoading(true);
-        setAppsLoading(true);
-        setReloadKey((k) => k + 1);
+        statsQuery.refetch();
+        applicationsQuery.refetch();
     };
 
     const counts = useMemo(() => {

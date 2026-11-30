@@ -38,7 +38,10 @@ export default function NotificationBell() {
   return (
     <div className="relative">
       <button type="button" aria-label={`Notifications, ${unread} unread`} aria-expanded={open}
-        onClick={() => { setOpen(!open); if (!open) refresh(); }}
+        onClick={() => {
+          setOpen(!open);
+          if (!open) notificationQuery.refetch();
+        }}
         className="relative border rounded-lg px-3 py-2 bg-white text-gray-800 hover:bg-gray-100">
         <span aria-hidden="true">🔔</span> Notifications
         {unread > 0 && <span className="ml-2 rounded-full bg-red-600 text-white text-xs px-2 py-0.5">{unread}</span>}

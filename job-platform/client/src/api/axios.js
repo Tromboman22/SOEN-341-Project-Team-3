@@ -1,4 +1,5 @@
 ﻿import axios from "axios";
+import { clearToken, getToken } from "./tokens";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
@@ -7,10 +8,26 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token =
-    localStorage.getItem("token") || sessionStorage.getItem("token");
+  const token = getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+let unauthorizedHandler;
+
+export const setUnauthorizedHandler = (handler) => {
+  unauthorizedHandler = handler;
+};
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      clearToken();
+      unauthorizedHandler?.();
+    }
+    return Promise.reject(error);
+  }
+);
 
 export default api;

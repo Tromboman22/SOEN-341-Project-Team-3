@@ -192,12 +192,12 @@ export const updateProfile = async (req, res) => {
 export const getPublicProfile = async (req, res) => {
     try {
         const { id } = req.params;
-        // Find the applicant by id ¡ª recruiters should only see applicant profiles
+        // Find the applicant by id  -  recruiters should only see applicant profiles
         const applicant = await Applicant.findById(id);
         if (!applicant) return res.status(404).json({ message: "Applicant not found" });
 
         const p = applicant.toPublic();
-        // Strip private stuff ¡ª recruiters see the profile, not account internals
+        // Strip private stuff  -  recruiters see the profile, not account internals
         res.json({
             profile: {
                 _id: p._id,

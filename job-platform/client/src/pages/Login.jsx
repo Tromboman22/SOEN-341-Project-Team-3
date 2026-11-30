@@ -1,35 +1,32 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
+import { getApiError, useLogin } from "../hooks/useCareerData";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [resetMessage, setResetMessage] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const loginMutation = useLogin();
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    setError("");
     setResetMessage("");
-    setLoading(true);
-    try {
-      const res = await api.post("/auth/login", form);
-      login(res.data.token, res.data.user, rememberMe);
-      navigate("/dashboard");
-    } catch (err) {
-      setError(err.response?.data?.message || "Login failed");
-    } finally {
-      setLoading(false);
-    }
+    loginMutation.mutate(form, {
+      onSuccess: ({ data }) => {
+        login(data.token, data.user, rememberMe);
+        navigate("/dashboard");
+      },
+    });
   };
+  const error = loginMutation.error
+    ? getApiError(loginMutation.error, "Login failed")
+    : "";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -89,10 +86,10 @@ export default function Login() {
           </Link>
         </div>
         <button
-          disabled={loading}
+          disabled={loginMutation.isPending}
           className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 disabled:opacity-50"
         >
-          {loading ? "Logging in..." : "Login"}
+          {loginMutation.isPending ? "Logging in..." : "Login"}
         </button>
         <p className="text-center text-sm mt-4">
           No account?{" "}

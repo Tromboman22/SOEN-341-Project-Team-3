@@ -1,31 +1,36 @@
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import api from "../../api/axios";
+import {
+  getApiError,
+  useRecruiterApplications,
+  useUpdateRecruiterApplication,
+} from "../../hooks/useCareerData";
 
 const STATUSES = ["submitted", "reviewing", "shortlisted", "rejected", "hired"];
 
 export default function ApplicationsPanel({ job, onClose, onChanged }) {
-  const [applications, setApplications] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [resumeOnly, setResumeOnly] = useState(false);
   const [sort, setSort] = useState("newest");
 
-  useEffect(() => {
-    api
-      .get(`/recruiter/jobs/${job._id}/applications`)
-      .then((res) => setApplications(res.data.applications))
-      .catch((err) => setError(err.response?.data?.message || "Failed to load applicants"));
-  }, [job._id]);
+  const applicationsQuery = useRecruiterApplications(job._id);
+  const updateApplication = useUpdateRecruiterApplication();
+  const applications = applicationsQuery.data ?? null;
+  const loadError = applicationsQuery.isError
+    ? getApiError(applicationsQuery.error, "Failed to load applicants")
+    : "";
 
   const changeStatus = async (id, status) => {
-    try {
-      await api.patch(`/recruiter/applications/${id}`, { status });
-      setApplications((apps) => apps.map((a) => (a._id === id ? { ...a, status } : a)));
-      onChanged?.();
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not update status");
-    }
+    updateApplication.mutate(
+      { id, status },
+      {
+        onSuccess: () => onChanged?.(),
+        onError: (err) =>
+          setError(getApiError(err, "Could not update status")),
+      }
+    );
   };
 
   const viewResume = async (id) => {
@@ -78,8 +83,12 @@ export default function ApplicationsPanel({ job, onClose, onChanged }) {
           <button onClick={onClose} className="text-gray-500 hover:text-black text-xl leading-none">×</button>
         </div>
 
-        {error && <div className="bg-red-100 text-red-700 p-2 rounded mb-3 text-sm">{error}</div>}
-        {!applications && !error && <p className="text-sm text-gray-500">Loading...</p>}
+        {(error || loadError) && (
+          <div className="bg-red-100 text-red-700 p-2 rounded mb-3 text-sm">
+            {error || loadError}
+          </div>
+        )}
+        {!applications && !error && !loadError && <p className="text-sm text-gray-500">Loading...</p>}
         {applications?.length === 0 && <p className="text-sm text-gray-500">No applications yet.</p>}
 
           {applications?.length > 0 && (
