@@ -1,0 +1,15 @@
+**Feature: Notifications**
+
+**Sprint:** 4
+
+**AI Tool:** ChatGPT
+
+**Prompt:**
+Improve the existing notification functionality and integrate notification updates with the frontend and backend.
+
+**AI Assistance:**
+- Suggested improvements to the existing notification system.
+- Assisted with frontend and backend code modifications.
+- Provided guidance on integrating notifications with existing application features.
+
+**AI Output:** Modified and partially accepted.
