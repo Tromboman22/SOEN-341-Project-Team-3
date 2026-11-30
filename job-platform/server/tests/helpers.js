@@ -1,3 +1,14 @@
+import mongoose from 'mongoose';
+import { mock } from 'node:test';
+
+export const fakeSession = { fake: true };
+
+// Replaces mongoose.connection.transaction so the callback runs immediately
+// with a fake session, with no database needed.
+export function stubTransaction() {
+  return mock.method(mongoose.connection, 'transaction', async (fn) => fn(fakeSession));
+}
+
 export function mockRes() {
   return {
     statusCode: 200,
