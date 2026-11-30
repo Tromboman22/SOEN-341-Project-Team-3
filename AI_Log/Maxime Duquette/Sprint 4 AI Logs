@@ -1,0 +1,21 @@
+Sprint 4 AI Logs 
+
+Task ID/Title:
+  Feature #2 of Sprint 4
+
+Purpose of AI Use:
+	Create frontend features along with its unit tests 
+
+Chat Link or Prompt/Response:
+	Used chatgpt:
+Prompt 1 "Can you create a clear filter button for our job searching feature, along with a view job description option for job seekers, and a filter for categories along with their unit tests"
+Response 1: Created the features with unit tests 
+
+Validation:
+	The implementations worked properly and the tests covered all that was needed to cover.
+
+Decision:
+	Accepted after review.
+
+Reflection:
+	None

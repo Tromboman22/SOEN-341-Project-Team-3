@@ -1,0 +1,16 @@
+**Feature: Notifications and Reminders**
+
+**Sprint:** 3
+
+**AI Tool:** ChatGPT
+
+**Prompt:**
+Implement notification functionality to inform applicants about job application status updates and integrate it with the existing CareerConnect platform.
+
+**AI Assistance:**
+- Assisted with writing notification user stories and acceptance criteria.
+- Suggested approaches for implementing the notification system.
+- Assisted with frontend and backend integration.
+- Provided guidance on debugging and compatibility with existing features.
+
+**AI Output:** Modified and partially accepted.

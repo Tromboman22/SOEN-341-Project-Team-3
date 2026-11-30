@@ -1,0 +1,15 @@
+**Feature: Analytics**
+
+**Sprint:** 4
+
+**AI Tool:** ChatGPT
+
+**Prompt:**
+Implement analytics functionality for the CareerConnect platform, including frontend and backend integration.
+
+**AI Assistance:**
+- Assisted with designing and implementing analytics functionality.
+- Suggested backend data processing and frontend presentation approaches.
+- Provided guidance on integrating analytics with the existing project structure.
+
+**AI Output:** Modified and partially accepted.

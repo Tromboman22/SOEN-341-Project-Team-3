@@ -1,0 +1,16 @@
+**Feature: Job Application Tracking**
+
+**Sprint:** 2
+
+**AI Tool:** ChatGPT
+
+**Prompt:**
+Implement job application tracking functionality that allows applicants to view and track their submitted applications.
+
+**AI Assistance:**
+- Suggested approaches for retrieving and displaying submitted applications.
+- Assisted with implementing application status tracking.
+- Provided guidance on frontend and backend integration.
+- Assisted with debugging the application tracking functionality.
+
+**AI Output:** Modified and partially accepted.

@@ -28,3 +28,15 @@ Created two acceptance tests for each remaining user story left for the project 
 Created the unit tests related to Samuel's part (Task #1, Recruiter functionality) (~1h)
 Wrote the Sprint 3 Report (~30mins)
 Updated the readme (15mins) 
+
+
+SPRINT 4 CONTRIBUTION ------------------------------------------------------------------------
+
+Participated in meeting # 1 and # 2 (~15m each)
+Cleaned the backlog, project board, kept track of the acceptance tests 
+Implemented feature #2 of the sprint:
+  -Developped further our existing keywords searching feature
+  -Created a clear filters button
+  -Created a view button which lets applicants view the job description directly as a slide-down option
+  -Created a filter for searching jobs through categories 
+Created the unit tests along with these implementations 

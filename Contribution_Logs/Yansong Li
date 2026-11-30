@@ -13,3 +13,10 @@
 - Implemented the notification functionality to inform applicants about job application status updates.
 - Integrated the notification system with the existing backend and application structure.
 - Reviewed and debugged the implementation to ensure compatibility with existing features.
+
+**Sprint 4**
+
+- Enhanced the existing notification functionality to improve application status updates and user experience.
+- Implemented analytics functionality to provide insights into job applications and recruitment activities.
+- Updated the frontend and backend components for the Notifications and Analytics features.
+- Integrated the updated features with the existing application structure.
