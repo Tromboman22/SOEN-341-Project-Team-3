@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import JobPosting from "../models/JobPosting.js";
+import JobPosting, { JOB_TYPES } from "../models/JobPosting.js";
 import Application from "../models/Application.js";
 import { notify } from "../services/notificationService.js";
 
@@ -10,11 +10,19 @@ export const listOpenJobs = async (req, res) => {
   try {
     const { search, type, remote } = req.query;
     const filter = { status: "open" };
+    if (type !== undefined && type !== "" && !JOB_TYPES.includes(type))
+      return res.status(400).json({ message: "Invalid job type" });
     if (type) filter.type = type;
+    if (search !== undefined && typeof search !== "string")
+      return res.status(400).json({ message: "Invalid search" });
     if (remote === "true") filter.remote = true;
-    if (search) {
-      const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      filter.$or = [{ title: rx }, { company: rx }, { location: rx }];
+    if (search?.trim()) {
+      const rx = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      // Search job descriptions and requirements as well as basic information.
+      filter.$or = [
+        { title: rx }, { company: rx }, { location: rx },
+        { description: rx }, { requirements: rx },
+      ];
     }
     const jobs = await JobPosting.find(filter).sort({ createdAt: -1 });
     res.json({ jobs });
