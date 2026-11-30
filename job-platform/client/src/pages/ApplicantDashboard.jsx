@@ -24,6 +24,8 @@ export default function ApplicantDashboard() {
     const [jobs, setJobs] = useState([]);
     const [jobsLoading, setJobsLoading] = useState(true);
     const [search, setSearch] = useState("");
+    const [jobType, setJobType] = useState("");
+    const [viewingJob, setViewingJob] = useState(null);
     const [applyingTo, setApplyingTo] = useState(null);
     const [coverLetter, setCoverLetter] = useState("");
     const [jobMsg, setJobMsg] = useState("");
@@ -34,12 +36,18 @@ export default function ApplicantDashboard() {
     const [applicationsError, setApplicationsError] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
-    const loadJobs = async (q = "") => {
+    const loadJobs = async (q = "", type = "") => {
         setJobsLoading(true);
+        setViewingJob(null);
+        setJobMsg("");
         try {
-            const res = await api.get("/jobs", { params: q ? { search: q } : {} });
+            const params = {};
+            if (q.trim()) params.search = q.trim();
+            if (type) params.type = type;
+            const res = await api.get("/jobs", { params });
             setJobs(res.data.jobs);
         } catch (err) {
+            setJobs([]);
             setJobMsg(err.response?.data?.message || "Could not load jobs");
         } finally {
             setJobsLoading(false);
@@ -374,21 +382,54 @@ export default function ApplicantDashboard() {
 
                 {/* Jobs */}
                 <section className="bg-white rounded-xl shadow-sm border border-gray-100">
-                    <div className="flex gap-2 p-4 border-b border-gray-100">
-                        <input
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            onKeyDown={(e) => e.key === "Enter" && loadJobs(search)}
-                            placeholder="Search title, company, location"
-                            className="flex-1 border p-2 rounded text-sm"
-                        />
-                        <button
-                            onClick={() => loadJobs(search)}
-                            className="bg-gray-900 text-white px-4 rounded text-sm"
-                        >
-                            Search
-                        </button>
-                    </div>
+                    <form
+                        className="p-4 border-b border-gray-100 space-y-2"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            loadJobs(search, jobType);
+                        }}
+                    >
+                        <div className="flex gap-2">
+                            <input
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search title, company, location, keywords"
+                                aria-label="Search jobs"
+                                className="min-w-0 flex-1 border p-2 rounded text-sm"
+                            />
+                            <button type="submit" disabled={jobsLoading}
+                                className="bg-gray-900 text-white px-4 rounded text-sm disabled:opacity-50">
+                                Search
+                            </button>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <select
+                                aria-label="Job category"
+                                value={jobType}
+                                disabled={jobsLoading}
+                                onChange={(e) => {
+                                    setJobType(e.target.value);
+                                    loadJobs(search, e.target.value);
+                                }}
+                                className="border p-2 rounded text-sm"
+                            >
+                                <option value="">All categories</option>
+                                <option value="full-time">Full-time</option>
+                                <option value="part-time">Part-time</option>
+                                <option value="internship">Internship</option>
+                                <option value="contract">Contract</option>
+                            </select>
+                            <button type="button" disabled={jobsLoading}
+                                onClick={() => {
+                                    setSearch("");
+                                    setJobType("");
+                                    loadJobs();
+                                }}
+                                className="text-sm text-blue-600 hover:underline">
+                                Clear filters
+                            </button>
+                        </div>
+                    </form>
 
                     {jobMsg && <p className="px-4 pt-3 text-sm">{jobMsg}</p>}
 
@@ -415,6 +456,15 @@ export default function ApplicantDashboard() {
                                                     .join(" · ")}
                                             </p>
                                         </div>
+                                        <div className="flex items-start gap-3">
+                                        <button
+                                            type="button"
+                                            aria-expanded={viewingJob === job._id}
+                                            onClick={() => setViewingJob(viewingJob === job._id ? null : job._id)}
+                                            className="text-sm text-blue-600 hover:underline whitespace-nowrap"
+                                        >
+                                            {viewingJob === job._id ? "Hide" : "View"}
+                                        </button>
                                         <button
                                             onClick={() => {
                                                 setApplyingTo(applyingTo === job._id ? null : job._id);
@@ -425,7 +475,41 @@ export default function ApplicantDashboard() {
                                         >
                                             {applyingTo === job._id ? "Cancel" : "Apply"}
                                         </button>
+                                        </div>
                                     </div>
+
+                                    {/* The listings already contain the full job information. */}
+                                    {viewingJob === job._id && (
+                                        <div className="mt-3 p-4 bg-gray-50 rounded-lg text-sm space-y-3">
+                                            <div>
+                                                <h4 className="font-semibold">Job description</h4>
+                                                <p className="whitespace-pre-wrap break-words">{job.description || "Not specified"}</p>
+                                            </div>
+                                            <div>
+                                                <h4 className="font-semibold">Requirements</h4>
+                                                {job.requirements?.length ? (
+                                                    <ul className="list-disc pl-5">
+                                                        {job.requirements.map((requirement, index) => (
+                                                            <li key={index}>{requirement}</li>
+                                                        ))}
+                                                    </ul>
+                                                ) : <p>Not specified</p>}
+                                            </div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                <p><strong>Salary:</strong>{" "}
+                                                    {job.salaryMin != null && job.salaryMax != null
+                                                        ? `${job.salaryMin.toLocaleString()} – ${job.salaryMax.toLocaleString()}`
+                                                        : job.salaryMin != null ? `From ${job.salaryMin.toLocaleString()}`
+                                                        : job.salaryMax != null ? `Up to ${job.salaryMax.toLocaleString()}`
+                                                        : "Not specified"}
+                                                </p>
+                                                <p><strong>Positions:</strong> {job.positions ?? 1}</p>
+                                                <p><strong>Deadline:</strong> {job.deadline ? new Date(job.deadline).toLocaleDateString() : "Not specified"}</p>
+                                                <p><strong>Job type:</strong> {job.type}</p>
+                                                <p><strong>Resume:</strong> {job.resumeRequired !== false ? "Required" : "Optional"}</p>
+                                            </div>
+                                        </div>
+                                    )}
 
                                     {applyingTo === job._id && (
                                         <div className="mt-3 space-y-2">
