@@ -2,6 +2,7 @@ import Applicant from "../models/Applicant.js";
 import Recruiter from "../models/Recruiter.js";
 import JobPosting from "../models/JobPosting.js";
 import { ROLES } from "../models/User.js";
+import mongoose from "mongoose";
 
 // ---------- limits ----------
 
@@ -171,15 +172,19 @@ export const updateProfile = async (req, res) => {
 
     const oldCompany = user.companyName;
     user.set(result.updates);
-    await user.save();
+    await mongoose.connection.transaction(async (session) => {
+      await user.save({ session });
 
-    // Job postings store the company name, so keep them in sync
-    if (role === ROLES.RECRUITER && user.companyName !== oldCompany) {
-      await JobPosting.updateMany(
-        { recruiter: user._id },
-        { company: user.companyName }
-      );
-    }
+      // Job postings store the company name, so keep them in sync
+      if (role === ROLES.RECRUITER && user.companyName !== oldCompany) {
+        await JobPosting.updateMany(
+          { recruiter: user._id },
+          { company: user.companyName }
+        );
+      }
+    });
+
+    
 
     res.json({ message: "Profile updated", profile: user.toPublic() });
   } catch (err) {
@@ -192,12 +197,12 @@ export const updateProfile = async (req, res) => {
 export const getPublicProfile = async (req, res) => {
     try {
         const { id } = req.params;
-        // Find the applicant by id  -  recruiters should only see applicant profiles
+        // Find the applicant by id �� recruiters should only see applicant profiles
         const applicant = await Applicant.findById(id);
         if (!applicant) return res.status(404).json({ message: "Applicant not found" });
 
         const p = applicant.toPublic();
-        // Strip private stuff  -  recruiters see the profile, not account internals
+        // Strip private stuff �� recruiters see the profile, not account internals
         res.json({
             profile: {
                 _id: p._id,

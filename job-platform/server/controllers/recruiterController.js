@@ -44,7 +44,7 @@ const ownedJob = async (req) => {
   return JobPosting.findOne({ _id: req.params.id, recruiter: req.user._id });
 };
 
-// ---------- jobs ----------
+// jobs 
 
 export const createJob = async (req, res) => {
   try {
@@ -93,15 +93,17 @@ export const deleteJob = async (req, res) => {
   try {
     const job = await ownedJob(req);
     if (!job) return res.status(404).json({ message: "Job not found" });
-    await Application.deleteMany({ job: job._id });
-    await job.deleteOne();
+    await mongoose.connection.transaction(async (session) => {
+      await Application.deleteMany({ job: job._id }, { session });
+      await job.deleteOne({_id: job._id }, { session });
+    });
     res.json({ message: "Job deleted" });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-// ---------- applications ----------
+// applications 
 
 export const listJobApplications = async (req, res) => {
   try {
@@ -179,7 +181,7 @@ export const getApplicantResume = async (req, res) => {
   }
 };
 
-// ---------- stats ----------
+// stats 
 
 export const getStats = async (req, res) => {
   try {
