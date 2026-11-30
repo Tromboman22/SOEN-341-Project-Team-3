@@ -1,0 +1,16 @@
+**Feature: Job Submission**
+
+**Sprint:** 2
+
+**AI Tool:** ChatGPT
+
+**Prompt:**
+Implement job submission functionality that allows employers to create and submit job postings.
+
+**AI Assistance:**
+- Assisted with designing the job submission functionality.
+- Suggested frontend and backend implementation approaches.
+- Provided guidance on handling job posting data and form validation.
+- Assisted with debugging the implementation.
+
+**AI Output:** Modified and partially accepted.
