@@ -179,7 +179,8 @@ export const updateProfile = async (req, res) => {
       if (role === ROLES.RECRUITER && user.companyName !== oldCompany) {
         await JobPosting.updateMany(
           { recruiter: user._id },
-          { company: user.companyName }
+          { company: user.companyName },
+          { session }
         );
       }
     });

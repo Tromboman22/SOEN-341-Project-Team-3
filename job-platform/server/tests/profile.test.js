@@ -10,7 +10,6 @@ import {
   updateProfile,
   LIMITS,
 } from "../controllers/profileController.js";
-import { mockRes } from "./helpers.js";
 
 const id = "507f1f77bcf86cd799439011";
 const orig = {

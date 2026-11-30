@@ -11,9 +11,8 @@ test('createJob validation/db failure returns 400',async()=>{JobPosting.create=a
 test('updateJob rejects malformed/not-owned id',async()=>{let res=mockRes();await updateJob({params:{id:'bad'},body:{},user:{_id:'r'}},res);assert.equal(res.statusCode,404);JobPosting.findOne=async()=>null;res=mockRes();await updateJob({params:{id},body:{},user:{_id:'r'}},res);assert.equal(res.statusCode,404);});
 test('deleteJob deletes applications and the job inside one transaction', async () => {
   const calls = [];
-  JobPosting.findOne = async () => ({ _id: id });
+  JobPosting.findOne = async () => ({ _id: id, async deleteOne(opts) { calls.push(['job', opts.session]); } });
   Application.deleteMany = async (filter, opts) => { calls.push(['applications', filter, opts.session]); };
-  mock.method(JobPosting, 'deleteOne', async (filter, opts) => { calls.push(['job', filter, opts.session]); });
 
   const res = mockRes();
   await deleteJob({ params: { id }, user: { _id: 'r' } }, res);
@@ -21,14 +20,13 @@ test('deleteJob deletes applications and the job inside one transaction', async 
   assert.equal(res.body.message, 'Job deleted');
   assert.deepEqual(calls, [
     ['applications', { job: id }, fakeSession],
-    ['job', { _id: id }, fakeSession],
+    ['job', fakeSession],
   ]);
 });
 
 test('deleteJob returns 500 when the job delete fails', async () => {
-  JobPosting.findOne = async () => ({ _id: id });
+  JobPosting.findOne = async () => ({ _id: id, async deleteOne() { throw new Error('boom'); } });
   Application.deleteMany = async () => {};
-  mock.method(JobPosting, 'deleteOne', async () => { throw new Error('boom'); });
 
   const res = mockRes();
   await deleteJob({ params: { id }, user: { _id: 'r' } }, res);

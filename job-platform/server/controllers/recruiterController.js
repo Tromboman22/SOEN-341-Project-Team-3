@@ -95,7 +95,7 @@ export const deleteJob = async (req, res) => {
     if (!job) return res.status(404).json({ message: "Job not found" });
     await mongoose.connection.transaction(async (session) => {
       await Application.deleteMany({ job: job._id }, { session });
-      await job.deleteOne({_id: job._id }, { session });
+      await job.deleteOne({ session });
     });
     res.json({ message: "Job deleted" });
   } catch (err) {
