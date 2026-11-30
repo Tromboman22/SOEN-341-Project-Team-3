@@ -1,0 +1,15 @@
+Task: Project code implementation — AI resume-based job matching
+
+Purpose of AI Use: Generating code for the project functionality
+
+Chat Link or Prompt/Response: https://chat.deepseek.com/share/o2rsvt62jpjt68cjif
+
+AI-Suggested Content: Generated the backend controller to match open jobs against the applicant's resume using Gemini, the new API route, and the frontend UI to display ranked job matches with scores and skill breakdowns.
+
+Validation: The code was integrated and tested; the endpoint returned ranked matches with the applicant's applied jobs excluded, and results displayed correctly on the frontend.
+
+Decision: Modified before use.
+
+Reflection: The AI generated functional code, but required adaptation to the existing controller structure and fixing a duplicate import in the routes file.
+
+Responsible Person: Shengyuan Wang
