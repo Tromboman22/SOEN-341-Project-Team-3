@@ -1,4 +1,5 @@
-import test from "node:test";
+import test, {mock} from "node:test";
+import { mockRes, stubTransaction, fakeSession } from "./helpers.js";
 import assert from "node:assert/strict";
 import Applicant from "../models/Applicant.js";
 import Recruiter from "../models/Recruiter.js";
@@ -17,10 +18,12 @@ const orig = {
   rFind: Recruiter.findById,
   jUpdate: JobPosting.updateMany,
 };
+test.beforeEach(() => { stubTransaction(); });
 test.afterEach(() => {
   Applicant.findById = orig.aFind;
   Recruiter.findById = orig.rFind;
   JobPosting.updateMany = orig.jUpdate;
+  mock.restoreAll();
 });
 
 // Minimal stand-in for a Mongoose document
@@ -227,15 +230,21 @@ test("Mongoose validation errors become 400, other errors 500", async () => {
   assert.equal(res.body.message, "Could not update profile");
 });
 
-test("renaming a recruiter's company updates their job postings", async () => {
+test("renaming a recruiter's company updates their job postings in the same transaction", async () => {
   const user = fakeUser({ role: "recruiter", companyName: "Old Co" });
   Recruiter.findById = async () => user;
   let call = null;
-  JobPosting.updateMany = async (filter, update) => { call = { filter, update }; };
+  JobPosting.updateMany = async (filter, update, opts) => {
+    call = { filter, update, session: opts?.session };
+  };
   const res = mockRes();
   await updateProfile({ user: { _id: id, role: "recruiter" }, body: { companyName: "New Co" } }, res);
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(call, { filter: { recruiter: id }, update: { company: "New Co" } });
+  assert.deepEqual(call, {
+    filter: { recruiter: id },
+    update: { company: "New Co" },
+    session: fakeSession,
+  });
 });
 
 test("job postings are not touched when the company name is unchanged", async () => {
