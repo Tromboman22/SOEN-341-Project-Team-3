@@ -1,0 +1,69 @@
+Task ID/Title: 
+	Static Analysis
+
+Purpose of AI Use: 
+	Perform the static analysis of the code and propose improvements
+
+Chat Link or Prompt/Response: 
+
+	See below
+
+AI-Suggested Content: 
+	Add static analysis to the backend.
+
+Validation: 
+	Added the static analysis to the back end and ran the tests
+
+Decision: Indicate whether the AI output was:
+	Accepted
+
+Reflection: 
+	AI useful in speeding up the process implementation will be tested before deployment.
+
+Responsible Person: 
+	Philip
+
+
+
+
+The repository already has a basic static-analysis step for the frontend, but not the backend. The existing CI workflow runs frontend lint/build and backend tests; tests and builds are useful checks, but they are not substitutes for static analysis.
+
+Run the current checks locally:
+
+
+The client uses Oxlint, configured in .oxlintrc.json. Its current rules include React Hooks errors and a warning for react/only-export-components.
+
+For the backend, run the tests as a separate quality check:
+
+
+There is currently no backend lint script in server/package.json. To get static analysis across the whole codebase, add a JavaScript linter and configuration for the server, add a lint script, then add that command to the backend job in .github/workflows/ci.yml. That makes lint failures visible on every pull request, alongside the checks already described in README.md.
+
+Optionally, add a security-focused code scanner such as CodeQL in CI. Dependency auditing (for example, npm audit) can complement this, but checks dependencies rather than statically analyzing your application code.
+
+11:04 a.m.
+25s
+•
+Copilot Fusion (gpt-6-luna) • 0.3 credits
+lets add it do the backend
+add a JavaScript linter and configuration for the server, add a lint script, then add that command to the backend job in .github/workflows/ci.yml. That makes lint failures visible on every pull request, alongside the checks already described in README.md.
+
+11:07 a.m.
+
+I’ll reuse Oxlint, which the client already uses, and first check the backend’s current files and worktree state so the new lint command fits existing code without disturbing unrelated changes.
+
+The existing Oxlint defaults find a few unused-variable warnings, but no current errors. I’ll add it as a backend dev dependency, enable Node/import-aware checks, and wire npm run lint into CI and the README; I’ll keep existing warnings non-blocking unless they represent actual errors.
+
+npm install --save-dev oxlint@^1.81.0
+
+
+
+
+The backend dependency, config, script, CI step, and README instructions are now in place. I’ll run the new lint command and the backend test suite to verify the integration.
+
+The new lint command runs successfully; it reports 13 pre-existing unused-variable warnings, but no lint errors. The test suite also exited successfully. I’m checking the lockfile with a clean install and reviewing the final diff now.
+
+Added Oxlint to the backend and wired npm run lint into the backend CI job, which runs on pushes and pull requests. The config enables Node and import checks. I also updated the README with the local command.
+
+Verification: clean npm ci succeeded; all 96 backend tests passed. Lint exits successfully but reports 13 existing unused-variable warnings; they don’t fail CI.
+
+Changed: backend Oxlint config, backend package scripts and dependency, CI workflow.
