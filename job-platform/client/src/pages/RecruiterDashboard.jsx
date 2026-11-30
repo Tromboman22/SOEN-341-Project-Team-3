@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api/axios";
 import NotificationBell from "../components/NotificationBell";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import StatCard from "../components/recruiter/StatCard";
 import JobForm from "../components/recruiter/JobForm";
 import ApplicationsPanel from "../components/recruiter/ApplicationsPanel";
+import {
+  getApiError,
+  useRecruiterJobMutations,
+  useRecruiterJobs,
+  useRecruiterStats,
+} from "../hooks/useCareerData";
 
 const STATUS_STYLES = {
   open: "bg-green-100 text-green-700",
@@ -16,58 +21,40 @@ const STATUS_STYLES = {
 export default function RecruiterDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [jobs, setJobs] = useState([]);
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState(null); // null | "new" | job
   const [viewingJob, setViewingJob] = useState(null);
-
-  const load = useCallback(async () => {
-    try {
-      const [j, s] = await Promise.all([
-        api.get("/recruiter/jobs"),
-        api.get("/recruiter/stats"),
-      ]);
-      setJobs(j.data.jobs);
-      setStats(s.data);
-      setError("");
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to load dashboard");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const jobsQuery = useRecruiterJobs();
+  const statsQuery = useRecruiterStats();
+  const jobMutations = useRecruiterJobMutations();
+  const jobs = jobsQuery.data ?? [];
+  const stats = statsQuery.data;
+  const loading = jobsQuery.isLoading || statsQuery.isLoading;
 
   const saveJob = async (data) => {
-    if (editing === "new") await api.post("/recruiter/jobs", data);
-    else await api.put(`/recruiter/jobs/${editing._id}`, data);
-    setEditing(null);
-    load();
+    const mutation = editing === "new" ? jobMutations.create : jobMutations.update;
+    mutation.mutate(
+      editing === "new" ? data : { id: editing._id, data },
+      {
+        onSuccess: () => setEditing(null),
+        onError: (err) => setError(getApiError(err, "Could not save job")),
+      }
+    );
   };
 
   const setStatus = async (job, status) => {
-    try {
-      await api.put(`/recruiter/jobs/${job._id}`, { status });
-      load();
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not update job");
-    }
+    jobMutations.update.mutate(
+      { id: job._id, data: { status } },
+      { onError: (err) => setError(getApiError(err, "Could not update job")) }
+    );
   };
 
   const removeJob = async (job) => {
     if (!confirm(`Delete "${job.title}" and all its applications?`)) return;
-    try {
-      await api.delete(`/recruiter/jobs/${job._id}`);
-      load();
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not delete job");
-    }
+    jobMutations.remove.mutate(job._id, {
+      onError: (err) => setError(getApiError(err, "Could not delete job")),
+    });
   };
 
   const onLogout = () => {
@@ -186,7 +173,14 @@ export default function RecruiterDashboard() {
         />
       )}
       {viewingJob && (
-        <ApplicationsPanel job={viewingJob} onClose={() => setViewingJob(null)} onChanged={load} />
+        <ApplicationsPanel
+          job={viewingJob}
+          onClose={() => setViewingJob(null)}
+          onChanged={() => {
+            jobsQuery.refetch();
+            statsQuery.refetch();
+          }}
+        />
       )}
     </div>
   );

@@ -126,7 +126,7 @@ npm run dev
 
 The frontend and backend should now be running locally, provided the environment variables are configured correctly.
 
-## Unit Testing and Edge-Case Testing
+## Backend Testing and Static Analysis
 
 The backend includes automated unit tests and edge-case tests covering features such as:
 
@@ -162,6 +162,14 @@ npm test
 
 The test runner displays the number of tests executed, passed, and failed, along with any error details.
 
+### Running Backend Static Analysis
+
+From `job-platform/server`, run Oxlint to check the backend JavaScript:
+
+```bash
+npm run lint
+```
+
 ### Running a Specific Test File
 
 To run only one test file:
@@ -184,8 +192,8 @@ Tests use mocked dependencies where appropriate to verify backend functionality 
 
 ## Continuous Integration (CI)
 
-The project uses **GitHub Actions** to automatically run backend tests and
-frontend lint/build checks.
+The project uses **GitHub Actions** to automatically run backend lint and tests,
+as well as frontend lint/build checks.
 
 The CI workflow is defined in:
 
@@ -200,7 +208,7 @@ The workflow runs when code is pushed or a pull request is opened or updated, ac
 1. GitHub Actions checks out the repository.
 2. Node.js is configured.
 3. Backend and frontend dependencies are installed using `npm ci`.
-4. The backend test suite runs using `npm test`.
+4. The backend is linted using `npm run lint`, then tested using `npm test`.
 5. The frontend is linted and built for production.
 6. GitHub Actions reports whether the checks passed or failed.
 

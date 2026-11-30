@@ -1,9 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import NotificationBell from "../components/NotificationBell";
 import StatusBadge from "../components/StatusBadge";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
+import {
+    getApiError,
+    useApplications,
+    useApplyToJob,
+    useDeleteResume,
+    useJobs,
+    useUploadResume,
+} from "../hooks/useCareerData";
 
 export default function ApplicantDashboard() {
     const { user, setUser, logout } = useAuth();
@@ -12,8 +20,6 @@ export default function ApplicantDashboard() {
     // resume (optional)
     const [file, setFile] = useState(null);
     const [resumeMsg, setResumeMsg] = useState("");
-    const [uploading, setUploading] = useState(false);
-    const [deleting, setDeleting] = useState(false);
 
     // AI suggestions (resume review)
     const [suggestions, setSuggestions] = useState(null);
@@ -28,8 +34,6 @@ export default function ApplicantDashboard() {
     const [matchCoverLetter, setMatchCoverLetter] = useState("");
 
     // jobs
-    const [jobs, setJobs] = useState([]);
-    const [jobsLoading, setJobsLoading] = useState(true);
     const [search, setSearch] = useState("");
     const [jobType, setJobType] = useState("");
     const [viewingJob, setViewingJob] = useState(null);
@@ -85,7 +89,6 @@ export default function ApplicantDashboard() {
     const onUpload = async (e) => {
         e.preventDefault();
         if (!file) return;
-        setUploading(true);
         setResumeMsg("");
         const formData = new FormData();
         formData.append("resume", file);
@@ -119,7 +122,6 @@ export default function ApplicantDashboard() {
 
     const onDeleteResume = async () => {
         if (!window.confirm("Delete your resume? This cannot be undone.")) return;
-        setDeleting(true);
         setResumeMsg("");
         try {
             await api.delete("/resume");
@@ -193,15 +195,19 @@ export default function ApplicantDashboard() {
 
     const onApply = async (jobId) => {
         setJobMsg("");
-        try {
-            await api.post(`/jobs/${jobId}/apply`, { coverLetter });
-            await loadApplications();
-            setJobMsg("Application sent ✅");
-            setApplyingTo(null);
-            setCoverLetter("");
-        } catch (err) {
-            setJobMsg(err.response?.data?.message || "Could not apply");
-        }
+        applyMutation.mutate(
+            { jobId, coverLetter },
+            {
+                onSuccess: () => {
+                    applicationsQuery.refetch();
+                    setJobMsg("Application sent ✅");
+                    setApplyingTo(null);
+                    setCoverLetter("");
+                },
+                onError: (err) =>
+                    setJobMsg(getApiError(err, "Could not apply")),
+            }
+        );
     };
 
     const onLogout = () => {
@@ -285,10 +291,10 @@ export default function ApplicantDashboard() {
                             <button
                                 type="button"
                                 onClick={onDeleteResume}
-                                disabled={deleting}
+                                disabled={deleteResumeMutation.isPending}
                                 className="px-3 py-1.5 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {deleting ? "Deleting..." : "Delete"}
+                                {deleteResumeMutation.isPending ? "Deleting..." : "Delete"}
                             </button>
                         </div>
                     ) : (
@@ -303,10 +309,10 @@ export default function ApplicantDashboard() {
                             className="text-sm border p-2 rounded flex-1 min-w-0"
                         />
                         <button
-                            disabled={!file || uploading}
+                            disabled={!file || uploadResumeMutation.isPending}
                             className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 disabled:opacity-50"
                         >
-                            {uploading
+                            {uploadResumeMutation.isPending
                                 ? "Uploading..."
                                 : user?.resume
                                     ? "Replace"
@@ -734,7 +740,7 @@ export default function ApplicantDashboard() {
                                 View analytics
                             </button>
                             <button
-                                onClick={loadApplications}
+                                onClick={() => applicationsQuery.refetch()}
                                 className="text-sm text-blue-600 hover:underline"
                             >
                                 Refresh

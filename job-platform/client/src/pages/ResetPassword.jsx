@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import api from "../api/axios";
+import { getApiError, useResetPassword } from "../hooks/useCareerData";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -9,7 +9,7 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const resetMutation = useResetPassword();
 
   const onSubmit = async (event) => {
     event.preventDefault();
@@ -24,18 +24,14 @@ export default function ResetPassword() {
       return;
     }
 
-    setLoading(true);
-    try {
-      const response = await api.post("/auth/reset-password", {
-        token,
-        password,
-      });
-      setMessage(response.data.message);
-    } catch (err) {
-      setError(err.response?.data?.message || "Unable to reset password");
-    } finally {
-      setLoading(false);
-    }
+    resetMutation.mutate(
+      { token, password },
+      {
+        onSuccess: ({ data }) => setMessage(data.message),
+        onError: (err) =>
+          setError(getApiError(err, "Unable to reset password")),
+      }
+    );
   };
 
   return (
@@ -96,10 +92,10 @@ export default function ResetPassword() {
         />
         <button
           type="submit"
-          disabled={loading || !token || Boolean(message)}
+          disabled={resetMutation.isPending || !token || Boolean(message)}
           className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 disabled:opacity-50"
         >
-          {loading ? "Updating..." : "Update password"}
+          {resetMutation.isPending ? "Updating..." : "Update password"}
         </button>
         <p className="text-center text-sm mt-4">
           <Link to="/login" className="text-blue-600 hover:underline">
