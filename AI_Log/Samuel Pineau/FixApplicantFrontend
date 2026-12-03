@@ -1,0 +1,10 @@
+Samuel Pineau
+40317711
+
+Purpose: Debug the problem with Applicant page not loading after logging in
+
+Work done: 
+- Prompt ai to analyse the code and find out the problem
+- Apply suggested changes, which include taking option object instead of string for useJobs, using mutations for upload/delete resume
+
+Link: https://claude.ai/share/cda37fae-90d1-419d-86bd-ccaa730bb0eb 
