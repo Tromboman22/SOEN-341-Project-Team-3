@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import NotificationBell from "../components/NotificationBell";
@@ -41,62 +41,37 @@ export default function ApplicantDashboard() {
     const [coverLetter, setCoverLetter] = useState("");
     const [jobMsg, setJobMsg] = useState("");
 
-    // Application Tracking
-    const [applications, setApplications] = useState([]);
-    const [applicationsLoading, setApplicationsLoading] = useState(true);
-    const [applicationsError, setApplicationsError] = useState("");
-    const [submitting, setSubmitting] = useState(false);
+    // Jobs + applications (react-query)
+    const [filters, setFilters] = useState({ search: "", type: "" });
+    const jobsQuery = useJobs(filters);
+    const applicationsQuery = useApplications();
+    const uploadResumeMutation = useUploadResume();
+    const deleteResumeMutation = useDeleteResume();
+    const applyMutation = useApplyToJob();
 
-    const loadJobs = async (q = "", type = "") => {
-        setJobsLoading(true);
+    const jobs = jobsQuery.data ?? [];
+    const jobsLoading = jobsQuery.isLoading;
+    const applications = applicationsQuery.data ?? [];
+    const applicationsLoading = applicationsQuery.isLoading;
+    const applicationsError = applicationsQuery.isError
+        ? getApiError(applicationsQuery.error, "Could not load applications")
+        : "";
+
+    const loadJobs = (q = "", type = "") => {
         setViewingJob(null);
         setJobMsg("");
-        try {
-            const params = {};
-            if (q.trim()) params.search = q.trim();
-            if (type) params.type = type;
-            const res = await api.get("/jobs", { params });
-            setJobs(res.data.jobs);
-        } catch (err) {
-            setJobs([]);
-            setJobMsg(err.response?.data?.message || "Could not load jobs");
-        } finally {
-            setJobsLoading(false);
-        }
+        setFilters({ search: q.trim(), type });
     };
 
-    const loadApplications = async () => {
-        setApplicationsLoading(true);
-        setApplicationsError("");
-
-        try {
-            const res = await api.get("/applications/my");
-            setApplications(res.data.applications);
-        } catch (err) {
-            setApplicationsError(
-                err.response?.data?.message || "Could not load applications"
-            );
-        } finally {
-            setApplicationsLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        loadJobs();
-        loadApplications();
-    }, []);
 
     const onUpload = async (e) => {
         e.preventDefault();
         if (!file) return;
         setResumeMsg("");
-        const formData = new FormData();
-        formData.append("resume", file);
+
         try {
-            const res = await api.post("/resume", formData, {
-                headers: { "Content-Type": "multipart/form-data" },
-            });
-            setUser({ ...user, resume: res.data.resume });
+            const resume = await uploadResumeMutation.mutateAsync(file);
+            setUser({ ...user, resume });
             setResumeMsg("Resume uploaded ✅");
             setFile(null);
             // Clear stale suggestions & matches from the previous resume
@@ -105,9 +80,7 @@ export default function ApplicantDashboard() {
             setMatches(null);
             setMatchesError("");
         } catch (err) {
-            setResumeMsg(err.response?.data?.message || "Upload failed");
-        } finally {
-            setUploading(false);
+            setResumeMsg(getApiError(err, "Upload failed"));
         }
     };
 
@@ -124,7 +97,7 @@ export default function ApplicantDashboard() {
         if (!window.confirm("Delete your resume? This cannot be undone.")) return;
         setResumeMsg("");
         try {
-            await api.delete("/resume");
+            await deleteResumeMutation.mutateAsync();
             setUser({ ...user, resume: null });
             setFile(null);
             setResumeMsg("Resume deleted");
@@ -133,9 +106,7 @@ export default function ApplicantDashboard() {
             setMatches(null);
             setMatchesError("");
         } catch (err) {
-            setResumeMsg(err.response?.data?.message || "Delete failed");
-        } finally {
-            setDeleting(false);
+            setResumeMsg(getApiError(err, "Delete failed"));
         }
     };
 
@@ -183,7 +154,7 @@ export default function ApplicantDashboard() {
         setJobMsg("");
         try {
             await api.post(`/jobs/${jobId}/apply`, { coverLetter: matchCoverLetter });
-            await loadApplications();
+            await applicationsQuery.refetch();
             setJobMsg("Application sent ✅");
             setApplyingMatchId(null);
             setMatchCoverLetter("");
@@ -626,6 +597,12 @@ export default function ApplicantDashboard() {
 
                     {jobMsg && <p className="px-4 pt-3 text-sm">{jobMsg}</p>}
 
+                    {jobsQuery.isError && (
+                        <p className="px-4 pt-3 text-sm text-red-600">
+                            {getApiError(jobsQuery.error, "Could not load jobs")}
+                        </p>
+                    )}
+
                     {jobsLoading ? (
                         <p className="p-6 text-sm text-gray-500">Loading...</p>
                     ) : jobs.length === 0 ? (
@@ -650,24 +627,24 @@ export default function ApplicantDashboard() {
                                             </p>
                                         </div>
                                         <div className="flex items-start gap-3">
-                                        <button
-                                            type="button"
-                                            aria-expanded={viewingJob === job._id}
-                                            onClick={() => setViewingJob(viewingJob === job._id ? null : job._id)}
-                                            className="text-sm text-blue-600 hover:underline whitespace-nowrap"
-                                        >
-                                            {viewingJob === job._id ? "Hide" : "View"}
-                                        </button>
-                                        <button
-                                            onClick={() => {
-                                                setApplyingTo(applyingTo === job._id ? null : job._id);
-                                                setCoverLetter("");
-                                                setJobMsg("");
-                                            }}
-                                            className="text-sm text-blue-600 hover:underline whitespace-nowrap"
-                                        >
-                                            {applyingTo === job._id ? "Cancel" : "Apply"}
-                                        </button>
+                                            <button
+                                                type="button"
+                                                aria-expanded={viewingJob === job._id}
+                                                onClick={() => setViewingJob(viewingJob === job._id ? null : job._id)}
+                                                className="text-sm text-blue-600 hover:underline whitespace-nowrap"
+                                            >
+                                                {viewingJob === job._id ? "Hide" : "View"}
+                                            </button>
+                                            <button
+                                                onClick={() => {
+                                                    setApplyingTo(applyingTo === job._id ? null : job._id);
+                                                    setCoverLetter("");
+                                                    setJobMsg("");
+                                                }}
+                                                className="text-sm text-blue-600 hover:underline whitespace-nowrap"
+                                            >
+                                                {applyingTo === job._id ? "Cancel" : "Apply"}
+                                            </button>
                                         </div>
                                     </div>
 
@@ -693,8 +670,8 @@ export default function ApplicantDashboard() {
                                                     {job.salaryMin != null && job.salaryMax != null
                                                         ? `${job.salaryMin.toLocaleString()} – ${job.salaryMax.toLocaleString()}`
                                                         : job.salaryMin != null ? `From ${job.salaryMin.toLocaleString()}`
-                                                        : job.salaryMax != null ? `Up to ${job.salaryMax.toLocaleString()}`
-                                                        : "Not specified"}
+                                                            : job.salaryMax != null ? `Up to ${job.salaryMax.toLocaleString()}`
+                                                                : "Not specified"}
                                                 </p>
                                                 <p><strong>Positions:</strong> {job.positions ?? 1}</p>
                                                 <p><strong>Deadline:</strong> {job.deadline ? new Date(job.deadline).toLocaleDateString() : "Not specified"}</p>

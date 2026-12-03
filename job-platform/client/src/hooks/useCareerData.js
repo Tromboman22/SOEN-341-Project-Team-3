@@ -4,7 +4,7 @@ import api from "../api/axios";
 export const careerKeys = {
   all: ["career"],
   profile: () => ["career", "profile"],
-  jobs: (search = "") => ["career", "jobs", search],
+  jobs: (search = "", type = "") => ["career", "jobs", search, type],
   applications: () => ["career", "applications"],
   analytics: (period) => ["career", "analytics", period],
   notifications: () => ["career", "notifications"],
@@ -32,11 +32,15 @@ export function useUpdateProfile() {
   });
 }
 
-export function useJobs(search = "") {
+export function useJobs({ search = "", type = "" } = {}) {
   return useQuery({
-    queryKey: careerKeys.jobs(search),
-    queryFn: async () =>
-      (await api.get("/jobs", { params: search ? { search } : {} })).data.jobs,
+    queryKey: careerKeys.jobs(search, type),
+    queryFn: async () => {
+      const params = {};
+      if (search) params.search = search;
+      if (type) params.type = type;
+      return (await api.get("/jobs", { params })).data.jobs;
+    },
   });
 }
 
