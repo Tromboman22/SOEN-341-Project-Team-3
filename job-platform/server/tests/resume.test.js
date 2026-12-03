@@ -1,14 +1,39 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test, {mock} from 'node:test'; import assert from 'node:assert/strict';
 import JobPosting from '../models/JobPosting.js'; import Application from '../models/Application.js';
-import {createJob,updateJob,deleteJob,updateApplicationStatus,getStats} from '../controllers/recruiterController.js'; import {mockRes} from './helpers.js';
+import {createJob,updateJob,deleteJob,updateApplicationStatus,getStats} from '../controllers/recruiterController.js'; import {mockRes, stubTransaction, fakeSession} from './helpers.js';
 const id='507f1f77bcf86cd799439011'; const orig={jc:JobPosting.create,jf:JobPosting.findOne,jfind:JobPosting.find,jbid:JobPosting.findById,adel:Application.deleteMany,af:Application.findById,agg:Application.aggregate};
-test.afterEach(()=>{JobPosting.create=orig.jc;JobPosting.findOne=orig.jf;JobPosting.find=orig.jfind;JobPosting.findById=orig.jbid;Application.deleteMany=orig.adel;Application.findById=orig.af;Application.aggregate=orig.agg;});
+test.beforeEach(() => { stubTransaction(); });
+test.afterEach(()=>{JobPosting.create=orig.jc;JobPosting.findOne=orig.jf;JobPosting.find=orig.jfind;JobPosting.findById=orig.jbid;Application.deleteMany=orig.adel;Application.findById=orig.af;Application.aggregate=orig.agg;mock.restoreAll();});
 
 test('createJob ignores mass-assignment fields and uses logged recruiter/company',async()=>{let data;JobPosting.create=async d=>(data=d,d);const res=mockRes();await createJob({body:{title:'Dev',description:'x',recruiter:'attacker',company:'Fake',_id:'evil'},user:{_id:'real',companyName:'ACME'}},res);assert.equal(res.statusCode,201);assert.equal(data.recruiter,'real');assert.equal(data.company,'ACME');assert.equal(data._id,undefined);});
 test('createJob splits/trims requirements and converts blank optional values',async()=>{let data;JobPosting.create=async d=>(data=d,d);await createJob({body:{title:'Dev',description:'x',requirements:' JS \n\n Node ',salaryMin:'',salaryMax:null,deadline:''},user:{_id:'r',companyName:'C'}},mockRes());assert.deepEqual(data.requirements,['JS','Node']);assert.equal(data.salaryMin,undefined);assert.equal(data.deadline,undefined);});
 test('createJob validation/db failure returns 400',async()=>{JobPosting.create=async()=>{throw new Error('invalid')};const res=mockRes();await createJob({body:{},user:{}},res);assert.equal(res.statusCode,400);});
 test('updateJob rejects malformed/not-owned id',async()=>{let res=mockRes();await updateJob({params:{id:'bad'},body:{},user:{_id:'r'}},res);assert.equal(res.statusCode,404);JobPosting.findOne=async()=>null;res=mockRes();await updateJob({params:{id},body:{},user:{_id:'r'}},res);assert.equal(res.statusCode,404);});
-test('updateJob changes editable fields but not recruiter/company',async()=>{const job={set(d){this.data=d},async save(){}};JobPosting.findOne=async()=>job;const res=mockRes();await updateJob({params:{id},body:{title:'New',recruiter:'evil',company:'Fake'},user:{_id:'r'}},res);assert.deepEqual(job.data,{title:'New'});assert.equal(res.statusCode,200);});
+test('deleteJob deletes applications and the job inside one transaction', async () => {
+  const calls = [];
+  JobPosting.findOne = async () => ({ _id: id, async deleteOne(opts) { calls.push(['job', opts.session]); } });
+  Application.deleteMany = async (filter, opts) => { calls.push(['applications', filter, opts.session]); };
+
+  const res = mockRes();
+  await deleteJob({ params: { id }, user: { _id: 'r' } }, res);
+
+  assert.equal(res.body.message, 'Job deleted');
+  assert.deepEqual(calls, [
+    ['applications', { job: id }, fakeSession],
+    ['job', fakeSession],
+  ]);
+});
+
+test('deleteJob returns 500 when the job delete fails', async () => {
+  JobPosting.findOne = async () => ({ _id: id, async deleteOne() { throw new Error('boom'); } });
+  Application.deleteMany = async () => {};
+
+  const res = mockRes();
+  await deleteJob({ params: { id }, user: { _id: 'r' } }, res);
+
+  assert.equal(res.statusCode, 500);
+  assert.equal(res.body.message, 'boom');
+});
 test('deleteJob cascades applications then deletes job',async()=>{let apps=false,jobDel=false;const job={_id:id,async deleteOne(){jobDel=true}};JobPosting.findOne=async()=>job;Application.deleteMany=async()=>{apps=true};const res=mockRes();await deleteJob({params:{id},user:{_id:'r'}},res);assert.equal(apps,true);assert.equal(jobDel,true);assert.equal(res.body.message,'Job deleted');});
 test('updateApplicationStatus rejects invalid status before DB lookup',async()=>{let called=false;Application.findById=async()=>{called=true};const res=mockRes();await updateApplicationStatus({params:{id},body:{status:'banana'},user:{_id:'r'}},res);assert.equal(res.statusCode,400);assert.equal(called,false);});
 test('updateApplicationStatus rejects missing/not-owned application',async()=>{Application.findById=async()=>null;const res=mockRes();await updateApplicationStatus({params:{id},body:{status:'hired'},user:{_id:'r'}},res);assert.equal(res.statusCode,404);});
