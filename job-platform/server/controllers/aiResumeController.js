@@ -9,7 +9,7 @@ import Application from "../models/Application.js";
 export const getResumeSuggestions = async (req, res) => {
     try {
         const GEMINI_KEY = process.env.GEMINI_API_KEY;
-        const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-4-live";
+        const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
         if (!GEMINI_KEY || GEMINI_KEY === "CHANGE_ME") {
             return res
@@ -153,7 +153,7 @@ ${resumeText.slice(0, 8000)}`;
 export const getJobMatches = async (req, res) => {
     try {
         const GEMINI_KEY = process.env.GEMINI_API_KEY;
-        const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-4-live";
+        const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
         if (!GEMINI_KEY || GEMINI_KEY === "CHANGE_ME") {
             return res
